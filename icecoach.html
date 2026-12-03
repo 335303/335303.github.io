@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IceCoach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise coach's notebook. IDEA: a rink-side analysis board.
+   PICTURE: the skater's own video with skeleton overlay. COLOUR: ice white / deep rink navy, cyan glide, pink spin.
+   TYPE: Manrope. LAYOUT: upload -> video + stats -> feedback -> charts -> segments. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f7fb,#0c1420);--card:light-dark(#ffffff,#142033);--ink:light-dark(#122033,#e7eef7);
+  --muted:light-dark(#5b6b7e,#93a4b9);--line:light-dark(#dbe4ee,#25364c);--accent:light-dark(#1662d6,#5aa2ff);
+  --glide:#38c4f6;--spin:#ff69b4;--turn:#ffb43c;--slow:#a5a5a5;--none:#5a5a5a;
+  --good:#16a058;--tip:#d97706;--warn:#d33;--target:rgba(34,197,94,.18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px max(5vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:12px;align-items:center;color:var(--accent)}
+h1{margin:0;font-size:22px;line-height:1.1;color:var(--ink);font-weight:800}
+.sub{margin:0;color:var(--muted);font-size:14px}
+.pill{font-size:13px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 60px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:16px;margin:0 0 10px;font-weight:800}h2 small{color:var(--muted);font-weight:400}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop:hover,.drop.over{border-color:var(--accent)}.drop input{display:none}.drop b{color:var(--ink)}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input[type=number],select{font:inherit;font-size:16px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+button{font:inherit;font-weight:800;font-size:15px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--glide);outline-offset:2px}
+.progress{position:relative;height:24px;border-radius:99px;overflow:hidden;border:1px solid var(--line);background:var(--bg);margin-top:14px}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.progress span{position:absolute;inset:0;text-align:center;font-size:13px;line-height:24px}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}.err{color:var(--warn);margin:10px 0 0}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;margin:0 auto;max-width:100%;background:#000;border-radius:10px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage canvas{pointer-events:none}
+.controls{display:flex;gap:10px;align-items:center;margin-top:10px}
+.controls input[type=range]{flex:1}
+.tl{display:flex;height:18px;margin-top:10px;border-radius:5px;overflow:hidden;position:relative}
+.tl div{height:100%;cursor:pointer}.tl .head{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.glide{background:var(--glide)}.spin{background:var(--spin)}.turn{background:var(--turn)}.slow{background:var(--slow)}.none{background:var(--none)}
+.side{display:grid;gap:16px;align-content:start}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:clamp(24px,3vw,30px);line-height:1.1}.stat span{color:var(--muted);font-size:13px}
+.fb{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.fb li{padding:9px 12px;border-left:4px solid var(--muted);background:var(--bg);border-radius:7px}
+.fb li.good{border-color:var(--good)}.fb li.tip{border-color:var(--tip)}.fb li.warn{border-color:var(--warn)}
+.fig{position:relative;height:200px;margin-bottom:18px}.fig.s{height:130px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{fill:var(--muted);font-size:11px}.fig .gl{stroke:var(--line)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}
+.tag{padding:2px 9px;border-radius:99px;font-size:12px;color:#111}
+.copied{color:var(--good);font-size:14px;margin-left:8px}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:0 16px 30px}
+a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 16h13a3 3 0 0 0 3-3v-1l-6-2-2-6H8v8l-4 2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 20h17M7 16v4M16 16v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <div><h1>IceCoach</h1><p class="sub">AI ice-skating video coach · knee angle · spins · glide · speed</p></div>
+  </div>
+  <span class="pill" id="status">Loading pose model…</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · Upload a skating video</h2>
+    <label class="drop" id="drop"><input type="file" id="file" accept="video/*">
+      <span id="dropText"><b>Drop a video here or click to choose</b><br>Whole body visible, steady camera, 5–60 s</span></label>
+    <div class="row">
+      <label class="f">Skater height (cm)<input type="number" id="height" value="165" min="100" max="220"></label>
+      <label class="f">Feedback language<select id="lang"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+      <button class="primary" id="go" disabled>Analyze</button>
+    </div>
+    <div class="progress" id="prog" hidden><div id="bar"></div><span id="ptext">0%</span></div>
+    <p class="err" id="err" hidden></p>
+    <p class="hint">🔒 Your video never leaves this browser. Pose detection runs on your own device with Google MediaPipe.</p>
+  </section>
+
+  <section id="results" hidden>
+    <div class="grid">
+      <div class="card">
+        <div class="stage" id="stage"><video id="vid" playsinline muted></video><canvas id="cv"></canvas></div>
+        <div class="controls"><button id="play">Play</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
+        <div class="tl" id="tl"></div>
+        <div class="legend"><span><i class="sw glide"></i>Glide</span><span><i class="sw spin"></i>Spin</span><span><i class="sw turn"></i>Half turn</span><span><i class="sw slow"></i>Slow / stop</span><span><i class="sw none"></i>Not detected</span></div>
+      </div>
+      <div class="side">
+        <div class="stats" id="stats"></div>
+        <div class="card">
+          <h2>Coach feedback <small>(rule-based)</small></h2>
+          <ul class="fb" id="fb"></ul>
+          <button id="aiCopy">Copy summary for an AI coach</button><span class="copied" id="copied" hidden>Copied! Paste it into Gemini, ChatGPT or Claude.</span>
+          <p class="hint">Only the numbers are copied, never the video.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Knee angle <small>180° = straight leg · green band = target 130–155°</small></h2>
+      <div class="fig" id="kneeFig"><svg id="kneeSvg"></svg></div>
+      <h2>Estimated speed <small>km/h · estimate from body size, assumes a still camera</small></h2>
+      <div class="fig s" id="spFig"><svg id="spSvg"></svg></div>
+      <h2>Body facing <small>+1 back to camera · −1 facing camera · each crossing = half turn</small></h2>
+      <div class="fig s" id="faFig"><svg id="faSvg"></svg></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>Segments <small>click a row to jump</small></h2>
+      <div class="scroll"><table><thead><tr><th>Type</th><th>From</th><th>To</th><th class="n">Avg speed</th><th class="n">Avg knee</th><th class="n">Rotations</th></tr></thead><tbody id="segs"></tbody></table></div>
+      <p class="hint"><a href="#" id="dl">Download analysis.json</a> · works with the <code>/skating-coach</code> Claude Code skill.</p>
+    </div>
+  </section>
+</main>
+<footer>IceCoach · final project prototype · MediaPipe Pose Landmarker (web) · full Python version with Gemini AI coach on GitHub</footer>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+let DET_CONF = 0.3;
+const CFG = {FPS: 30, MAX_S: 60, VFOV: 65, MIN_VIS: 0.5, GLIDE_KMH: 3, MIN_SEG_S: 0.4, KNEE: [130, 155],
+  FACING: 0.4, HALF_TURN_MAX_S: 1.5, CHAIN_GAP_S: 0.8, SPIN_MIN_HALF: 2};
+const LM = {NOSE:0,L_EYE:2,R_EYE:5,L_SH:11,R_SH:12,L_HIP:23,R_HIP:24,L_KNEE:25,R_KNEE:26,L_ANK:27,R_ANK:28,L_HEEL:29,R_HEEL:30,L_FOOT:31,R_FOOT:32};
+const LABEL = {glide:"Glide", spin:"Spin", turn:"Half turn", slow:"Slow / stop", none:"Not detected"};
+const COL = {glide:"#38c4f6", spin:"#ff69b4", turn:"#ffb43c", slow:"#a5a5a5", none:"#5a5a5a"};
+const SKEL = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32]];
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------------- numeric helpers (same logic as skating_analyzer.py) ----------------
+const isN = (v) => v !== null && !Number.isNaN(v);
+const nanArr = (n) => new Array(n).fill(NaN);
+function angle3(a, b, c) {
+  const v1 = a.map((x, i) => x - b[i]), v2 = c.map((x, i) => x - b[i]);
+  const n = Math.hypot(...v1) * Math.hypot(...v2);
+  if (!n) return NaN;
+  const d = v1.reduce((s, x, i) => s + x * v2[i], 0) / n;
+  return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI;
+}
+function smooth(x, win) {
+  if (win <= 1) return x.slice();
+  const h = Math.floor(win / 2), out = nanArr(x.length);
+  for (let i = 0; i < x.length; i++) {
+    let s = 0, c = 0;
+    for (let j = i - h; j <= i + h; j++) if (j >= 0 && j < x.length && isN(x[j])) { s += x[j]; c++; }
+    if (c && (isN(x[i]) || c >= win / 2)) out[i] = s / c;
+  }
+  return out;
+}
+function median(x, win) {
+  const h = Math.floor(win / 2), out = nanArr(x.length);
+  for (let i = 0; i < x.length; i++) {
+    if (!isN(x[i])) continue;
+    const w = x.slice(Math.max(0, i - h), i + h + 1).filter(isN).sort((a, b) => a - b);
+    out[i] = w.length % 2 ? w[(w.length - 1) / 2] : (w[w.length / 2 - 1] + w[w.length / 2]) / 2;
+  }
+  return out;
+}
+function interp(x) {
+  const ok = x.map((v, i) => isN(v) ? i : -1).filter(i => i >= 0);
+  if (ok.length < 2) return x.slice();
+  return x.map((v, i) => {
+    if (isN(v)) return v;
+    if (i <= ok[0]) return x[ok[0]];
+    if (i >= ok[ok.length - 1]) return x[ok[ok.length - 1]];
+    let k = 0; while (ok[k + 1] < i) k++;
+    const a = ok[k], b = ok[k + 1];
+    return x[a] + (x[b] - x[a]) * (i - a) / (b - a);
+  });
+}
+function grad(x) {
+  const n = x.length, g = nanArr(n);
+  for (let i = 0; i < n; i++) {
+    if (n < 2) break;
+    g[i] = i === 0 ? x[1] - x[0] : i === n - 1 ? x[n - 1] - x[n - 2] : (x[i + 1] - x[i - 1]) / 2;
+  }
+  return g;
+}
+const odd = (v) => Math.max(3, Math.round(v) | 1);
+const mean = (a) => { const b = a.filter(isN); return b.length ? b.reduce((s, v) => s + v, 0) / b.length : NaN; };
+const r1 = (v, d = 1) => isN(v) ? Math.round(v * 10 ** d) / 10 ** d : null;
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+// A >10% jump in apparent size between frames = camera zoom / misdetection, not movement
+function removeScaleJumps(x, fps) {
+  const maxStep = 0.10 * 30 / fps, maxGap = Math.round(fps / 2), out = nanArr(x.length);
+  let off = 0, prev = -1;
+  for (let i = 0; i < x.length; i++) {
+    if (!isN(x[i]) || x[i] <= 0) continue;
+    const lx = Math.log(x[i]);
+    if (prev >= 0 && i - prev <= maxGap) {
+      const st = lx - Math.log(x[prev]);
+      if (Math.abs(st) > maxStep * Math.sqrt(i - prev)) off -= st;
+    }
+    out[i] = Math.exp(lx + off); prev = i;
+  }
+  return out;
+}
+
+// back-to-camera <-> facing-camera changes; each one = half a rotation
+function findHalfTurns(facing, fps) {
+  const minF = Math.max(2, Math.round(0.1 * fps));
+  const st = facing.map(f => !isN(f) ? 0 : f > CFG.FACING ? 1 : f < -CFG.FACING ? -1 : 0);
+  const runs = []; let s = null;
+  for (let i = 0; i <= st.length; i++) {
+    const cur = i < st.length ? st[i] : 0;
+    if (s !== null && (i === st.length || cur !== st[s])) { if (st[s] !== 0 && i - s >= minF) runs.push([st[s], s, i - 1]); s = null; }
+    if (s === null && i < st.length && cur !== 0) s = i;
+  }
+  const out = [];
+  for (let k = 1; k < runs.length; k++) {
+    const [s1, , b1] = runs[k - 1], [s2, a2] = runs[k];
+    if (s1 !== s2 && (a2 - b1) / fps <= CFG.HALF_TURN_MAX_S) out.push({start: b1, end: a2, to: s2 === -1 ? "front" : "back"});
+  }
+  return out;
+}
+
+// ---------------- metrics ----------------
+function computeMetrics(frames, fps, W, H, heightM) {
+  const n = frames.length, t = frames.map((_, i) => i / fps);
+  const kl = nanArr(n), kr = nanArr(n), wr = nanArr(n), hx = nanArr(n), body = nanArr(n), det = frames.map(f => !!f);
+  frames.forEach((f, i) => {
+    if (!f) return;
+    const P = f.img.map(p => [p[0] * W, p[1] * H]), V = f.img.map(p => p[3]), Wd = f.world;
+    if (Math.min(V[LM.L_HIP], V[LM.L_KNEE], V[LM.L_ANK]) > CFG.MIN_VIS) kl[i] = angle3(Wd[LM.L_HIP], Wd[LM.L_KNEE], Wd[LM.L_ANK]);
+    if (Math.min(V[LM.R_HIP], V[LM.R_KNEE], V[LM.R_ANK]) > CFG.MIN_VIS) kr[i] = angle3(Wd[LM.R_HIP], Wd[LM.R_KNEE], Wd[LM.R_ANK]);
+    const ms = [(P[11][0] + P[12][0]) / 2, (P[11][1] + P[12][1]) / 2], mh = [(P[23][0] + P[24][0]) / 2, (P[23][1] + P[24][1]) / 2];
+    const torso = Math.hypot(ms[0] - mh[0], ms[1] - mh[1]);
+    if (torso > 0) wr[i] = ((P[12][0] - P[11][0]) + (P[24][0] - P[23][0])) / 2 / torso;
+    hx[i] = mh[0];
+    const feet = [29, 30, 31, 32, 27, 28].filter(k => V[k] > CFG.MIN_VIS);
+    if (feet.length && V[0] > CFG.MIN_VIS) {
+      const top = Math.min(P[0][1], P[2][1], P[5][1]), bottom = Math.max(...feet.map(k => P[k][1]));
+      body[i] = (bottom - top) * 1.08;
+    }
+  });
+  const win = Math.max(3, Math.round(fps * 0.25));
+  const abs = wr.filter(isN).map(Math.abs).sort((a, b) => a - b);
+  const ref = abs.length ? abs[Math.min(abs.length - 1, Math.floor(0.99 * (abs.length - 1)))] : 1;
+  const facing = smooth(median(wr, 5), 5).map(v => isN(v) ? Math.max(-1, Math.min(1, v / Math.max(ref, 1e-6))) : NaN);
+  const halfTurns = findHalfTurns(facing, fps);
+  const kneeL = median(kl, odd(fps * 0.4)), kneeR = median(kr, odd(fps * 0.4));
+  const f = (H / 2) / Math.tan(CFG.VFOV / 2 * Math.PI / 180);
+  const bodyS = smooth(median(removeScaleJumps(body, fps), odd(fps * 0.5)), Math.max(3, Math.round(fps * 0.5)));
+  const Z = bodyS.map(b => isN(b) ? f * heightM / b : NaN);
+  const hxs = smooth(hx, win);
+  const X = hxs.map((x, i) => isN(x) && isN(Z[i]) ? (x - W / 2) * Z[i] / f : NaN);
+  const sw = Math.max(3, Math.round(fps * 0.5));
+  const vx = grad(smooth(interp(X), sw)), vz = grad(smooth(interp(Z), sw));
+  let speed = smooth(vx.map((v, i) => Math.hypot(v, vz[i]) * fps * 3.6), sw);
+  // no speed right around detection gaps: re-finding the skater looks like a sudden jump
+  const hw = Math.round(fps * 0.3);
+  const dense = det.map((_, i) => { let c = 0, k = 0; for (let j = i - hw; j <= i + hw; j++) if (j >= 0 && j < n) { k++; c += det[j] && isN(body[j]) ? 1 : 0; } return c / k >= 0.8; });
+  speed = speed.map((v, i) => dense[i] && isN(bodyS[i]) && isN(v) ? Math.min(40, Math.max(0, v)) : NaN);
+  return {t, fps, det, kneeL, kneeR, facing, halfTurns, speed};
+}
+
+// ---------------- segments ----------------
+function runs(lab) { const r = []; let s = 0; for (let i = 1; i <= lab.length; i++) if (i === lab.length || lab[i] !== lab[s]) { r.push([lab[s], s, i]); s = i; } return r; }
+function segment(m) {
+  const n = m.t.length, fps = m.fps; if (!n) return [];
+  const lab = m.speed.map((v, i) => !m.det[i] ? "none" : (isN(v) ? v : 0) >= CFG.GLIDE_KMH ? "glide" : "slow");
+  const groups = [];
+  for (const ht of m.halfTurns) {
+    const g = groups[groups.length - 1];
+    if (g && (ht.start - g[g.length - 1].end) / fps <= CFG.CHAIN_GAP_S) g.push(ht); else groups.push([ht]);
+  }
+  const rot = {};
+  for (const g of groups) {
+    const s = g[0].start, e = g[g.length - 1].end + 1, l = g.length >= CFG.SPIN_MIN_HALF ? "spin" : "turn";
+    for (let i = s; i < e; i++) lab[i] = l;
+    rot[s] = g.length / 2;
+  }
+  const minLen = Math.round(CFG.MIN_SEG_S * fps), keep = (l) => l === "spin" || l === "turn";
+  let M = [];
+  for (const r of runs(lab)) {
+    const last = M[M.length - 1];
+    if (last && r[2] - r[1] < minLen && !keep(r[0]) && !keep(last[0])) last[2] = r[2];
+    else if (last && last[0] === r[0]) last[2] = r[2];
+    else M.push(r);
+  }
+  if (M.length > 1 && M[0][2] - M[0][1] < minLen && !keep(M[0][0]) && !keep(M[1][0])) { M[1][1] = M[0][1]; M.shift(); }
+  for (let i = 1; i < M.length - 1;) { const r = M[i]; if (r[2] - r[1] < minLen && !keep(r[0]) && !keep(M[i + 1][0])) { M[i + 1][1] = r[1]; M.splice(i, 1); } else i++; }
+  for (let j = 1; j < M.length;) { if (M[j][0] === M[j - 1][0]) { M[j - 1][2] = M[j][2]; M.splice(j, 1); } else j++; }
+  return M.map(([l, s, e]) => {
+    const seg = {type: l, start: r1(s / fps, 2), end: r1(e / fps, 2), start_label: fmt(s / fps), end_label: fmt(e / fps)};
+    if (l !== "none") { seg.avg_speed_kmh = r1(mean(m.speed.slice(s, e))); seg.avg_knee_deg = r1(mean([...m.kneeL.slice(s, e), ...m.kneeR.slice(s, e)])); }
+    if (keep(l)) { const r = rot[s] ?? 0.5; seg.rotations = r; seg.rotations_per_s = r1(r / Math.max((e - s) / fps, 1e-6), 2); }
+    return seg;
+  });
+}
+
+function summarize(m, segs, heightM) {
+  const n = m.t.length, fps = m.fps, dur = n / fps;
+  const stats = (a) => { const b = a.filter(isN); return b.length ? {avg: r1(mean(b)), min: r1(Math.min(...b)), max: r1(Math.max(...b))} : null; };
+  const gm = new Array(n).fill(false);
+  segs.filter(s => s.type === "glide").forEach(s => { for (let i = Math.round(s.start * fps); i < Math.round(s.end * fps) && i < n; i++) gm[i] = true; });
+  const kg = [...m.kneeL.filter((v, i) => gm[i]), ...m.kneeR.filter((v, i) => gm[i])].filter(isN);
+  const [lo, hi] = CFG.KNEE, kl = stats(m.kneeL), kr = stats(m.kneeR), spins = segs.filter(s => s.type === "spin");
+  const sp = m.speed.filter(isN), step = Math.max(1, Math.round(fps / 10));
+  const pick = (a, d = 1) => a.filter((_, i) => i % step === 0).map(v => r1(v, d));
+  const share = (k) => r1(100 * segs.filter(s => s.type === k).reduce((a, s) => a + s.end - s.start, 0) / Math.max(dur, 1e-6), 0);
+  return {
+    video: {duration_s: r1(dur, 2), fps: r1(fps), frames: n}, skater_height_m: heightM,
+    detection_rate: r1(100 * m.det.filter(Boolean).length / Math.max(n, 1), 0),
+    time_share_pct: {glide: share("glide"), spin: share("spin"), turn: share("turn"), slow: share("slow"), none: share("none")},
+    knee: {left: kl, right: kr, glide_avg: kg.length ? r1(mean(kg)) : null,
+      glide_pct_in_target: kg.length ? r1(100 * kg.filter(v => v >= lo && v <= hi).length / kg.length, 0) : null,
+      glide_pct_too_straight: kg.length ? r1(100 * kg.filter(v => v > hi).length / kg.length, 0) : null,
+      left_right_diff: kl && kr ? r1(Math.abs(kl.avg - kr.avg)) : null, target_range: [lo, hi]},
+    speed_kmh: {max: sp.length ? r1(Math.max(...sp)) : null, glide_avg: r1(mean(m.speed.filter((v, i) => gm[i]))),
+      note: "estimate from body size in the image; assumes a still camera"},
+    spins: {count: spins.length, total_rotations: r1(spins.reduce((a, s) => a + s.rotations, 0)),
+      best_rotations_per_s: spins.length ? Math.max(...spins.map(s => s.rotations_per_s)) : null,
+      turns_180: segs.filter(s => s.type === "turn").length,
+      method: "counts back->front->back changes of the body (each = half rotation)"},
+    segments: segs,
+    series: {t: pick(m.t, 2), knee_l: pick(m.kneeL), knee_r: pick(m.kneeR), speed: pick(m.speed), facing: pick(m.facing, 2)}
+  };
+}
+
+// ---------------- rule-based coach (same rules as coach_feedback.py) ----------------
+const TXT = {
+  en: {straight: "Your knees are almost straight while gliding (avg {v}°). Bend them more, target {lo}–{hi}°: it lowers your centre of mass and gives balance and power.",
+    good: "Nice knee bend while gliding (avg {v}°, {p}% of the time in the {lo}–{hi}° target).", deep: "Very deep knee bend (avg {v}°). Good for power, but make sure you are not sitting back.",
+    asym: "Left and right knees differ by {v}°. Try to load both legs evenly.", spin: "Spin detected: {r} rotation(s) at about {s} rotations/s ({a} – {b}).",
+    spinSlow: "Spin speed is slow (<1 rot/s). Pull your arms in closer to the body to spin faster.", noSpin: "No full spin detected in this clip.",
+    turn: "{n} half turn(s) detected (e.g. changing from forward to backward).", speed: "Estimated gliding speed ~{v} km/h (max ~{m} km/h). This is an estimate from body size in the image.",
+    slow: "Gliding speed is low. Longer, stronger pushes from the edge will help you build speed.", det: "The skater was found in only {v}% of frames. Film the whole body with a steady camera for better results."},
+  tr: {straight: "Kayarken dizlerin neredeyse düz (ort. {v}°). Dizlerini daha çok bük, hedef {lo}–{hi}°: ağırlık merkezin alçalır, denge ve güç kazanırsın.",
+    good: "Kayarken diz bükümün iyi (ort. {v}°, zamanın %{p}'i {lo}–{hi}° hedefinde).", deep: "Diz bükümün çok derin (ort. {v}°). Güç için iyi ama geriye oturmadığından emin ol.",
+    asym: "Sol ve sağ diz arasında {v}° fark var. İki bacağına eşit yüklenmeye çalış.", spin: "Dönme tespit edildi: {r} tur, yaklaşık {s} tur/sn ({a} – {b}).",
+    spinSlow: "Dönme hızı yavaş (<1 tur/sn). Daha hızlı dönmek için kollarını vücuduna yaklaştır.", noSpin: "Bu videoda tam bir dönme bulunamadı.",
+    turn: "{n} yarım dönüş bulundu (ör. ileriden geriye geçiş).", speed: "Tahmini kayma hızı ~{v} km/s (en yüksek ~{m} km/s). Bu değer görüntüdeki vücut boyundan tahmin edilir.",
+    slow: "Kayma hızın düşük. Kenardan daha uzun ve güçlü itişler hız kazanmana yardım eder.", det: "Patenci karelerin sadece %{v}'inde bulundu. Daha iyi sonuç için tüm vücudu sabit kamerayla çek."}
+};
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+function rules(S, lang) {
+  const T = TXT[lang] || TXT.en, out = [], [lo, hi] = S.knee.target_range, g = S.knee.glide_avg;
+  if (g != null) {
+    if (g > hi) out.push(["tip", fill(T.straight, {v: Math.round(g), lo, hi})]);
+    else if (g < lo) out.push(["info", fill(T.deep, {v: Math.round(g)})]);
+    else out.push(["good", fill(T.good, {v: Math.round(g), p: S.knee.glide_pct_in_target ?? 0, lo, hi})]);
+  }
+  if (S.knee.left_right_diff != null && S.knee.left_right_diff >= 8) out.push(["tip", fill(T.asym, {v: Math.round(S.knee.left_right_diff)})]);
+  const spins = S.segments.filter(s => s.type === "spin");
+  spins.forEach(s => out.push(["good", fill(T.spin, {r: s.rotations, s: s.rotations_per_s, a: s.start_label, b: s.end_label})]));
+  if (spins.length && Math.max(...spins.map(s => s.rotations_per_s)) < 1) out.push(["tip", T.spinSlow]);
+  if (!spins.length) out.push(["info", T.noSpin]);
+  if (S.spins.turns_180) out.push(["info", fill(T.turn, {n: S.spins.turns_180})]);
+  if (S.speed_kmh.glide_avg != null) { out.push(["info", fill(T.speed, {v: S.speed_kmh.glide_avg, m: S.speed_kmh.max})]); if (S.speed_kmh.glide_avg < 5) out.push(["tip", T.slow]); }
+  if (S.detection_rate != null && S.detection_rate < 70) out.push(["warn", fill(T.det, {v: S.detection_rate})]);
+  return out;
+}
+function aiPrompt(S, lang) {
+  const {series, ...data} = S;
+  return `You are a friendly, encouraging ice-skating coach for a recreational skater.
+Below is an automatic pose-detection analysis of one short skating clip (JSON).
+Knee angle: 180° = straight leg; good gliding bend is about ${CFG.KNEE[0]}-${CFG.KNEE[1]}°. Speed is only an estimate. Spins are counted as half turns (back->front->back).
+Write the feedback in ${lang === "tr" ? "Turkish" : "English"}: 1) one sentence overall impression, 2) "What went well" - 2 bullets, 3) "What to improve" - 2-3 bullets with one concrete drill each, 4) one filming tip.
+Only use facts in the data. Do not invent jumps or elements. Under 180 words.
+
+ANALYSIS:
+${JSON.stringify(data, null, 1)}`;
+}
+
+// ---------------- MediaPipe ----------------
+let landmarker = null;
+async function loadModel() {
+  const V = "0.10.14";
+  const {PoseLandmarker, FilesetResolver} = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/vision_bundle.mjs`);
+  const files = await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${V}/wasm`);
+  const opts = (delegate) => ({baseOptions: {modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task", delegate},
+    runningMode: "VIDEO", numPoses: 3, minPoseDetectionConfidence: DET_CONF, minPosePresenceConfidence: DET_CONF, minTrackingConfidence: DET_CONF});
+  try { landmarker = await PoseLandmarker.createFromOptions(files, opts("GPU")); }
+  catch { landmarker = await PoseLandmarker.createFromOptions(files, opts("CPU")); }
+}
+const ready = loadModel().then(() => { $("status").textContent = "Pose model ready"; updateGo(); })
+  .catch(e => { $("status").textContent = "Model failed to load"; showErr("Could not load the pose model: " + e.message); });
+
+// ---------------- UI ----------------
+const vid = $("vid"), cv = $("cv"), ctx = cv.getContext("2d");
+let file = null, S = null, M = null, FR = null, url = null, TS = 0;
+function showErr(m) { $("err").textContent = m; $("err").hidden = false; }
+function updateGo() { $("go").disabled = !(landmarker && file); }
+$("file").addEventListener("change", () => { file = $("file").files[0] || null; $("dropText").innerHTML = file ? `Selected: <b>${esc(file.name)}</b>` : "<b>Drop a video here or click to choose</b>"; updateGo(); });
+const drop = $("drop");
+["dragover", "dragenter"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, () => drop.classList.remove("over")));
+drop.addEventListener("drop", ev => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) { file = f; $("dropText").innerHTML = `Selected: <b>${esc(f.name)}</b>`; updateGo(); } });
+
+const seekTo = (t) => new Promise(res => { const h = () => { vid.removeEventListener("seeked", h); res(); }; vid.addEventListener("seeked", h); vid.currentTime = t; });
+function pickSkater(cands, prevHip) {
+  if (!cands.length) return null;
+  const hip = (c) => [(c.img[23][0] + c.img[24][0]) / 2, (c.img[23][1] + c.img[24][1]) / 2];
+  const size = (c) => { const ys = c.img.map(p => p[1]); return Math.max(...ys) - Math.min(...ys); };
+  if (prevHip && cands.length > 1) return cands.reduce((b, c) => { const d = (x) => Math.hypot(hip(x)[0] - prevHip[0], hip(x)[1] - prevHip[1]) - 0.2 * size(x); return d(c) < d(b) ? c : b; });
+  return cands.reduce((b, c) => size(c) > size(b) ? c : b);
+}
+
+$("go").addEventListener("click", async () => {
+  $("err").hidden = true; $("results").hidden = true; $("go").disabled = true; $("prog").hidden = false; setP(0);
+  try {
+    await ready;
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(file); vid.src = url;
+    await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error("This video format cannot be played in the browser. Try an .mp4 file.")); });
+    const W = vid.videoWidth, H = vid.videoHeight, dur = Math.min(vid.duration, CFG.MAX_S), fps = CFG.FPS, n = Math.floor(dur * fps);
+    const frames = []; let prevHip = null;
+    for (let i = 0; i < n; i++) {
+      await seekTo(i / fps + 0.001);
+      TS += Math.round(1000 / fps);  // MediaPipe needs ever-increasing timestamps, also across analyses
+      const r = landmarker.detectForVideo(vid, TS);
+      const cands = (r.landmarks || []).map((l, k) => ({img: l.map(p => [p.x, p.y, p.z, p.visibility ?? 1]), world: (r.worldLandmarks[k] || []).map(p => [p.x, p.y, p.z])}));
+      const px = cands.map((c, k) => ({k, img: c.img.map(p => [p[0] * W, p[1] * H, p[2], p[3]])}));
+      const pk = pickSkater(px, prevHip);
+      if (pk) { prevHip = [(pk.img[23][0] + pk.img[24][0]) / 2, (pk.img[23][1] + pk.img[24][1]) / 2]; frames.push(cands[pk.k]); }
+      else frames.push(null);
+      if (i % 4 === 0) setP(i / n);
+    }
+    if (!frames.some(Boolean)) throw new Error("No skater was found in this video. Make sure the whole body is visible.");
+    const h = Math.max(1, Math.min(2.2, (+$("height").value || 165) / 100));
+    M = computeMetrics(frames, fps, W, H, h); FR = frames;
+    S = summarize(M, segment(M), h);
+    window.IceCoach = {summary: S, metrics: M};  // handy for inspecting results in the browser console
+    setP(1); render(W, H);
+  } catch (e) { showErr(e.message || String(e)); }
+  $("prog").hidden = true; updateGo();
+});
+function setP(p) { $("bar").style.width = `${p * 100}%`; $("ptext").textContent = `Analyzing… ${Math.round(p * 100)}%`; }
+
+function render(W, H) {
+  $("results").hidden = false;
+  const st = $("stage"); st.style.aspectRatio = `${W} / ${H}`; st.style.width = `min(100%, ${64 * W / H}vh)`;
+  vid.currentTime = 0; $("play").textContent = "Play";
+  const k = S.knee, sp = S.speed_kmh;
+  $("stats").innerHTML = [[S.spins.total_rotations, `rotations in ${S.spins.count} spin(s)`], [k.glide_avg != null ? Math.round(k.glide_avg) + "°" : "–", "avg knee angle while gliding"],
+    [sp.glide_avg != null ? "~" + sp.glide_avg : "–", "km/h avg glide speed (estimate)"], [S.detection_rate + "%", "frames with skater detected"]]
+    .map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  renderFb();
+  const dur = S.video.duration_s;
+  $("tl").innerHTML = S.segments.map(s => `<div class="${s.type}" style="width:${(s.end - s.start) / dur * 100}%" title="${LABEL[s.type]} ${s.start_label}–${s.end_label}" data-t="${s.start}"></div>`).join("") + `<span class="head" id="head"></span>`;
+  $("tl").querySelectorAll("div").forEach(d => d.onclick = () => jump(+d.dataset.t));
+  $("segs").innerHTML = S.segments.map(s => `<tr data-t="${s.start}"><td><span class="tag ${s.type}">${LABEL[s.type]}</span></td><td>${s.start_label}</td><td>${s.end_label}</td>
+    <td class="n">${s.avg_speed_kmh != null ? "~" + s.avg_speed_kmh + " km/h" : "–"}</td><td class="n">${s.avg_knee_deg != null ? Math.round(s.avg_knee_deg) + "°" : "–"}</td><td class="n">${s.rotations ?? ""}</td></tr>`).join("");
+  $("segs").querySelectorAll("tr").forEach(tr => tr.onclick = () => jump(+tr.dataset.t));
+  drawCharts(); draw();
+}
+function renderFb() { $("fb").innerHTML = rules(S, $("lang").value).map(([l, t]) => `<li class="${l}">${esc(t)}</li>`).join(""); }
+$("lang").addEventListener("change", () => S && renderFb());
+$("aiCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(aiPrompt(S, $("lang").value)); $("copied").hidden = false; setTimeout(() => $("copied").hidden = true, 4000); } catch { showErr("Copy was blocked by the browser."); } });
+$("dl").addEventListener("click", (e) => { e.preventDefault(); if (!S) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: "application/json"})); a.download = "analysis.json"; a.click(); });
+
+// ---------------- playback + overlay ----------------
+function jump(t) { vid.currentTime = t + 0.01; vid.play(); $("play").textContent = "Pause"; }
+$("play").onclick = () => { if (vid.paused) { vid.play(); $("play").textContent = "Pause"; } else { vid.pause(); $("play").textContent = "Play"; } };
+vid.onended = () => $("play").textContent = "Play";
+$("seek").oninput = () => { vid.currentTime = $("seek").value / 1000 * vid.duration; };
+function labelAt(i) { const t = i / M.fps; const s = S.segments.find(s => t >= s.start && t < s.end); return s ? s.type : "none"; }
+function rotAt(i) {
+  const s = S.segments.find(s => (s.type === "spin" || s.type === "turn") && i / M.fps >= s.start && i / M.fps < s.end); if (!s) return 0;
+  const a = Math.round(s.start * M.fps); return M.halfTurns.filter(h => h.end >= a && h.end <= i).length / 2;
+}
+function draw() {
+  if (!S) return;
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const w = cv.width, h = cv.height; ctx.clearRect(0, 0, w, h);
+  const i = Math.min(FR.length - 1, Math.round(vid.currentTime * M.fps)), f = FR[i], lab = labelAt(i), col = COL[lab];
+  if (f) {
+    const P = f.img.map(p => [p[0] * w, p[1] * h, p[3]]);
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = col; ctx.lineCap = "round";
+    SKEL.forEach(([a, b]) => { if (P[a][2] > .3 && P[b][2] > .3) { ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); } });
+    ctx.fillStyle = "#fff"; for (let k = 11; k < 33; k++) if (P[k][2] > .3) { ctx.beginPath(); ctx.arc(P[k][0], P[k][1], 3.5 * dpr, 0, 7); ctx.fill(); }
+    ctx.font = `${800} ${12 * dpr}px Manrope, sans-serif`;
+    [[25, M.kneeL[i]], [26, M.kneeR[i]]].forEach(([k, v]) => {
+      if (!isN(v)) return; const [lo, hi] = CFG.KNEE, txt = Math.round(v) + "°", tw = ctx.measureText(txt).width;
+      ctx.fillStyle = v >= lo && v <= hi ? "#16a058" : v > hi ? "#f59e0b" : "#e03b3b";
+      ctx.fillRect(P[k][0] + 8 * dpr, P[k][1] - 10 * dpr, tw + 8 * dpr, 18 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(txt, P[k][0] + 12 * dpr, P[k][1] + 3 * dpr);
+    });
+  }
+  ctx.fillStyle = "rgba(10,16,26,.6)"; ctx.fillRect(0, 0, w, 52 * dpr);
+  ctx.font = `800 ${18 * dpr}px Manrope, sans-serif`; ctx.fillStyle = col; ctx.fillText(LABEL[lab].toUpperCase(), 12 * dpr, 24 * dpr);
+  ctx.font = `600 ${13 * dpr}px Manrope, sans-serif`; ctx.fillStyle = "#eef3f8";
+  const sp = M.speed[i]; ctx.fillText(isN(sp) ? `~${sp.toFixed(1)} km/h` : "-- km/h", 12 * dpr, 43 * dpr);
+  ctx.fillText(fmt(vid.currentTime), w - 70 * dpr, 43 * dpr);
+  if (lab === "spin" || lab === "turn") { ctx.font = `800 ${16 * dpr}px Manrope, sans-serif`; ctx.fillStyle = col; ctx.fillText(`${rotAt(i).toFixed(1)} rot`, w - 80 * dpr, 24 * dpr); }
+  const p = vid.currentTime / (vid.duration || 1); $("seek").value = Math.round(p * 1000);
+  const hd = $("head"); if (hd) hd.style.left = `${Math.min(100, vid.currentTime / S.video.duration_s * 100)}%`;
+  document.querySelectorAll(".fig svg").forEach(s => { const l = s.querySelector(".ph"); if (l && s._x) { const x = s._x(vid.currentTime); l.setAttribute("x1", x); l.setAttribute("x2", x); } });
+}
+(function loop() { if (S && !vid.paused) draw(); requestAnimationFrame(loop); })();
+vid.addEventListener("seeked", () => S && draw());
+const ro = new ResizeObserver(() => { if (S) { draw(); drawCharts(); } }); ro.observe(document.body);
+
+// ---------------- charts ----------------
+function chart(svg, series, {min, max, band, zero}) {
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 160, P = {l: 34, r: 8, t: 8, b: 18}, dur = S.video.duration_s, t = S.series.t;
+  const x = (v) => P.l + v / dur * (W - P.l - P.r), y = (v) => P.t + (1 - (v - min) / (max - min)) * (H - P.t - P.b);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  let g = "";
+  if (band) g += `<rect x="${P.l}" y="${y(band[1])}" width="${W - P.l - P.r}" height="${y(band[0]) - y(band[1])}" fill="${css("--target")}"/>`;
+  for (let k = 0; k <= 4; k++) { const v = min + (max - min) * k / 4; g += `<line class="gl" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text x="2" y="${y(v) + 4}">${Math.round(v * 10) / 10}</text>`; }
+  if (zero) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(0)}" y2="${y(0)}" stroke="${css("--muted")}" stroke-dasharray="3 3"/>`;
+  const every = W < 520 ? Math.ceil(dur / 5) : Math.max(1, Math.ceil(dur / 15));
+  for (let s = 0; s <= dur; s += every) g += `<text x="${x(s) - 4}" y="${H - 3}">${s}s</text>`;
+  S.segments.filter(s => s.type === "spin" || s.type === "turn").forEach(s => g += `<rect x="${x(s.start)}" y="${P.t}" width="${x(s.end) - x(s.start)}" height="${H - P.t - P.b}" fill="${COL[s.type]}" opacity=".13"/>`);
+  series.forEach(({d, c}) => { let p = "", on = false; d.forEach((v, i) => { if (v == null) { on = false; return; } p += `${on ? "L" : "M"}${x(t[i]).toFixed(1)},${y(Math.max(min, Math.min(max, v))).toFixed(1)}`; on = true; }); g += `<path d="${p}" fill="none" stroke="${c}" stroke-width="2"/>`; });
+  g += `<line class="ph" x1="${P.l}" x2="${P.l}" y1="${P.t}" y2="${H - P.b}" stroke="${css("--ink")}" stroke-width="1.5"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g; svg._x = x;
+  svg.onclick = (ev) => { const r = svg.getBoundingClientRect(); jump(Math.max(0, ((ev.clientX - r.left) / r.width * W - P.l) / (W - P.l - P.r) * dur)); };
+}
+function drawCharts() {
+  const s = S.series, mx = Math.ceil(Math.max(5, ...s.speed.filter(v => v != null)) * 1.15);
+  chart($("kneeSvg"), [{d: s.knee_l, c: "#38c4f6"}, {d: s.knee_r, c: "#ff69b4"}], {min: 90, max: 180, band: CFG.KNEE});
+  chart($("spSvg"), [{d: s.speed, c: "#1662d6"}], {min: 0, max: mx});
+  chart($("faSvg"), [{d: s.facing, c: "#ffb43c"}], {min: -1, max: 1, zero: true});
+}
+}
+</script>
+</body>
+</html>
