@@ -1,0 +1,3 @@
+Final Project – IceCoach: AI Ice-Skating Video Coach
+Live app (open to everyone) | https://335303.github.io/icecoach.html
+Source code & documentation (professor access only) | https://github.com/335303/icecoach
